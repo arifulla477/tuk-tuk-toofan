@@ -34,6 +34,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 .cup{width:20px;height:26px;clip-path:polygon(0 0,100% 0,82% 100%,18% 100%);background:rgba(255,244,217,.25)}
 .cup.full{background:linear-gradient(#fff4d9 0 18%,#c9772f 18%)}
 .it{width:44px;height:34px;margin-right:auto;border:2px dashed rgba(255,244,217,.45);border-radius:9px;display:grid;place-items:center;position:relative;top:-4px}.it.full{border:2px solid var(--mari);background:rgba(255,177,27,.25)}.it svg,#bU svg{width:28px;height:28px;fill:none}
+#rdy:disabled{opacity:.45;cursor:default}
 #msg{position:absolute;left:0;right:0;top:24%;text-align:center;font-size:clamp(30px,7vw,66px);font-weight:900;color:var(--mari);text-shadow:0 3px 0 var(--ink),0 0 18px rgba(29,26,47,.6);padding:0 16px;opacity:0;transition:opacity .2s}
 #msg.show{opacity:1}
 #msg.big{font-size:clamp(90px,22vw,190px);top:18%}
@@ -137,6 +138,7 @@ input:focus{outline:none;border-color:var(--mari)}#code{text-transform:uppercase
   <dl id="keys"><dt>Arrow keys</dt><dd>Drive, brake and steer (or W A S D)</dd><dt>Space</dt><dd>Drink chai for a speed boost</dd><dt>F</dt><dd>Use a prize: coconut missile, banana peel or shield</dd><dt>H</dt><dd>Honk to move cows and rivals</dd><dt>P / M / R</dt><dd>Pause / sound / back on the road</dd></dl>
   <dl id="keys2" hidden><dt>Ramu, left</dt><dd>W A S D to drive. E: chai. F: use prize. Q: honk</dd><dt>Avva, right</dt><dd>Arrow keys to drive. K: chai. J: use prize. L: honk</dd><dt>Stuck?</dt><dd>R puts Ramu back on the road, O puts Avva back</dd><dt>P / M</dt><dd>Pause / sound</dd></dl>
   <dl id="tkeys" hidden><dt>Arrows</dt><dd>Steer. The auto drives itself forward</dd><dt>Chai</dt><dd>Speed boost, when you have a cup</dd><dt>Prize</dt><dd>Drive through a gift box, then tap its picture to use it</dd><dt>Horn</dt><dd>Moves cows and rivals aside</dd></dl>
+  <p class="credit" id="lognote" hidden>This page keeps a list of races for its owner: the time, the name you typed for online play, the track and the result.</p>
   <p class="credit" id="credit" hidden>Road and place positions: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>. Shortened for the game; shop names are made up.</p>
 </div></div>
 <div id="lobby" class="screen shade" hidden><div class="card">
@@ -146,7 +148,7 @@ input:focus{outline:none;border-color:var(--mari)}#code{text-transform:uppercase
     <label for="code">Or type a friend's room code</label><div class="jr"><input id="code" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false"><button class="alt" id="jn">Join</button></div>
     <p id="lerr" role="alert"></p><p class="note" id="lnote" hidden>Players connect to each other directly, with help from two free services, PeerJS and Cloudflare. They and the others in the room can see your internet address, so only share the code with people you know.</p><button class="alt" id="lb">Back</button></div>
   <div id="l2" hidden><p style="margin:0">Room code. Tell it to your friends:</p><div id="rcode"></div><ul id="plist"></ul><p id="lst" role="status"></p>
-    <div class="row"><button class="go" id="rdy">I'm ready</button><button class="alt" id="inv" hidden>Copy invite link</button><button class="alt" id="lv">Leave room</button></div></div>
+    <div class="row"><button class="go" id="rdy" hidden>Start race</button><button class="alt" id="inv" hidden>Copy invite link</button><button class="alt" id="lv">Leave room</button></div></div>
 </div></div>
 <div id="pause" class="screen shade" hidden><div class="card"><h2 id="pt">Paused</h2><p id="pp">Take a break. The race is waiting.</p><div class="row"><button class="go" id="resume">Keep racing</button><button class="alt" id="again2">Start again</button><button class="alt" id="music">Music: on</button><button class="alt" id="menu2">Main menu</button></div></div></div>
 <div id="result" class="screen" hidden><div class="card"><h2 id="rh"></h2><p id="rp"></p><table><tbody id="rt"></tbody></table><div class="row"><button class="go" id="again">Race again</button><button class="alt" id="menu">Main menu</button></div></div></div>
@@ -563,7 +565,16 @@ const G={np:1,state:'title',time:0,race:0,cars:[],cups:[],cows:[],diff:1,shake:0
 try{G.diff=+(localStorage.ttt_diff??1)}catch(e){}
 const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const VMAX=30,LEVEL=[{v:28,wait:.17,chase:.09,boost:0},{v:30.5,wait:.11,chase:.1,boost:.10},{v:33.6,wait:.05,chase:.07,boost:.17}];
-function newRace(){plates([0,1,2,3,4,5].map(d=>NET.on&&NET.names[d]||''));const L=LEVEL[G.diff]; // the players start near the back
+/* ---------- race log ----------
+   Sends one short line per race to the page owner's Google Sheet. Off while url is empty, and only on the owner's page. */
+const LOG={url:'',host:'arifulla477.github.io'},logOn=()=>!!LOG.url&&location.hostname==LOG.host;
+function logBegin(){if(!logOn()||G.auto)return;let nick='';try{nick=clean(localStorage.ttt_nick||'')}catch(e){}const on=NET.on;
+  G.log={cars:G.cars.slice(0,G.np),d:{game:'ttt',how:on?'Online':G.np==2?'2 players, one screen':'Solo',who:on?NET.names[NET.seat]:G.np==2?'Ramu and Avva':nick||'(no name)',others:on?NET.names.filter((n,k)=>n&&k!=NET.seat).join(', '):'',track:MAP.name.replace('→','to'),level:['Easy','Normal','Hard'][G.diff],race:on?NET.rid:''}}}
+function logEnd(){const L=G.log;if(!L)return;G.log=null;const one=c=>c.fin?ord(G.order.indexOf(c)+1):'did not finish';
+  L.d.result=L.cars.length>1?L.cars.map(c=>DRV[c.d].n+' '+one(c)).join(', '):one(L.cars[0]);L.d.time=L.cars.map(c=>c.fin?fmt(c.fin):'-').join(', ');
+  try{fetch(LOG.url,{method:'POST',mode:'no-cors',keepalive:true,credentials:'omit',body:JSON.stringify(L.d)}).catch(()=>{})}catch(e){}}
+addEventListener('pagehide',()=>logEnd());
+function newRace(){logEnd();plates([0,1,2,3,4,5].map(d=>NET.on&&NET.names[d]||''));const L=LEVEL[G.diff]; // the players start near the back
   const two=G.np==2,order=two?[3,2,4,5,0,1]:[3,1,2,4,0,5];const ds=NET.on?[NET.seat,...[0,1,2,3,4,5].filter(x=>x!=NET.seat)]:[0,1,2,3,4,5],row=NET.on?[0,1,2,3,4,5].sort((a,b)=>!!NET.seats[a]-!!NET.seats[b]||a-b):order;G.cars=ds.map((D,k)=>{const d=DRV[D],g=row.indexOf(D),s=NET.on?-(7+(g>>1)*5):-(7+(two&&k==1?4:g)*4.6),lat=g%2?2.6:-2.6,p=at(S0+s,lat),i=floor(wrapS(S0+s)/DS);
     return{k,d:D,hum:NET.on?!!NET.seats[D]:k<G.np,net:null,remote:false,yr:0,x:p.x,z:p.z,y:p.y,h:p.h,vx:0,vz:0,vy:0,vl:0,st:0,i,s:wrapS(S0+s),lat,prog:s,gy:p.y,p,boost:0,cups:k<G.np?1:0,shake:0,lapSeen:1,back:0,roll:0,pitch:0,spin:0,air:false,vmax:k<G.np?VMAX:L.v+d.sk*.9,base:[0,2.4,-2.2,1.1,-3.2,3.4][D],lane:lat,fin:0,react:.1+Math.random()*.35,stuck:0,yield:0,yd:1,think:2+Math.random()*4,sp:0,ai:k>=G.np,item:0,hit:0,safe:0,shield:0,useT:0,boxT:0}});
   G.cups=[];for(const[f,ls]of MAP.cups)for(const l of ls)G.cups.push({s:f*LEN,lat:l,off:0,...(({x,y,z})=>({x,y,z}))(at(f*LEN,l))});
@@ -741,23 +752,27 @@ const nameOf=c=>NET.on?(c.hum?(NET.names[c.d]||'Player')+(c.k==0?' (you)':''):DR
 const people=()=>NET.r?NET.r.peers().filter(p=>p.kind=='viewer'&&p.presence.v===1).sort((a,b)=>num(a.presence.t0,1e15)-num(b.presence.t0,1e15)||(a.peer<b.peer?-1:1)):[];
 const share=o=>{Object.assign(NET.mine,o);if(NET.r)NET.r.presence(o).catch(()=>{})};
 async function netJoin(code,make){if(NET.busy)return;code=code.toLowerCase().replace(/[^a-z0-9]/g,'');const nm=clean($('nick').value);if(!nm){$('lerr').textContent='Type your name first.';$('nick').focus();return}if(code.length<4){$('lerr').textContent='Type the room code your friend sent you.';$('code').focus();return}
-  save('ttt_nick',nm);$('lerr').textContent='Connecting...';let R;NET.busy=true;try{R=NET.api.rtc?await NET.api.join('ttt-'+code,make):await NET.api.join('ttt-'+code)}catch(e){$('lerr').textContent=RTCSAY[e&&e.message]||'Could not join the room. Please try again.';return}finally{NET.busy=false}if(G.state!='lobby'){R.leave();return}
+  initAudio();save('ttt_nick',nm);$('lerr').textContent='Connecting...';let R;NET.busy=true;try{R=NET.api.rtc?await NET.api.join('ttt-'+code,make):await NET.api.join('ttt-'+code)}catch(e){$('lerr').textContent=RTCSAY[e&&e.message]||'Could not join the room. Please try again.';return}finally{NET.busy=false}if(G.state!='lobby'){R.leave();return}
   NET.r=R;NET.code=code.toUpperCase();$('rcode').textContent=NET.code;$('lerr').textContent='';$('l1').hidden=true;$('l2').hidden=false;NET.mine={};NET.hk=0;share({v:1,nm,t0:max(Date.now(),...people().map(p=>num(p.presence.t0,1e15)+1)),rdy:false,diff:G.diff,map:MID,rid:null,c:null,go:null,hk:0});NET.off=R.onPeers(netHear,netLost);lobby()}
 function netLost(){const was=NET.on;NET.r=null;NET.on=false;NET.menu=false;G.state='lobby';G.showRes=false;newRace();$('l1').hidden=false;$('l2').hidden=true;$('lerr').textContent='The connection to the room was lost.'+(was?' The race has ended for you.':'');screens()}
 function netLeave(){const R=NET.r;NET.r=null;NET.on=false;NET.menu=false;if(NET.off)NET.off();if(R)R.leave().catch(()=>{});$('l1').hidden=false;$('l2').hidden=true;tags()}
 function lobby(){if(!NET.r)return;const P=people(),b=$('plist');b.textContent='';for(let i=0;i<max(5,min(P.length,8));i++){const li=document.createElement('li'),c=document.createElement('i'),t=document.createElement('span'),w=document.createElement('b'),p=P[i];
-    if(p){const a=p.presence;c.style.background=i<5?'#'+DRV[i].c.toString(16).padStart(6,'0'):'transparent';t.textContent=(clean(a.nm)||'Player')+(p.sameTab?' (you)':'');w.textContent=i>4?'room is full':a.rid?'racing':a.rdy?'ready':'not ready yet'}else{li.className='free';t.textContent='Free seat'}li.append(c,t,w);b.append(li)}
-  const F=P.slice(0,5),hm=F[0]?.presence.map;if(typeof hm=='string'&&Object.hasOwn(TRACKS,hm)&&hm!=MID)setTrack(hm,true);const i=P.findIndex(p=>p.sameTab),race=F.some(p=>p.presence.rid);$('rdy').textContent=NET.mine.rdy?'Not ready':"I'm ready";$('rdy').hidden=i>4;
-  $('lst').textContent=i>4?'This room already has 5 players. You can wait for a free seat.':race?'A race is running. You can join the next one.':F.length<2?'Waiting for a friend to join.':'The race starts when everyone is ready. Level: '+['Easy','Normal','Hard'][num(F[0]?.presence.diff)|0]+'. Track: '+MAP.name+'.';
-  if(i==0&&F.length>1&&NET.mine.rdy&&F.every(p=>p.presence.rdy===true&&!p.presence.rid)&&NET.mine.go?.k!=F.map(p=>p.peer).join()+NET.n){const s=F.map(p=>p.peer);share({go:{rid:Date.now().toString(36)+floor(Math.random()*1e6).toString(36),s,nm:F.map(p=>clean(p.presence.nm)),d:G.diff,m:MID,k:s.join()+NET.n}});netGo(NET.mine.go)}}
+    if(p){const a=p.presence;c.style.background=i<5?'#'+DRV[i].c.toString(16).padStart(6,'0'):'transparent';t.textContent=(clean(a.nm)||'Player')+(p.sameTab?' (you)':'');w.textContent=i>4?'room is full':(i?a.rid?'racing':'here':a.rid?'host, racing':'host')}else{li.className='free';t.textContent='Free seat'}li.append(c,t,w);b.append(li)}
+  const F=P.slice(0,5),hm=F[0]?.presence.map;if(typeof hm=='string'&&Object.hasOwn(TRACKS,hm)&&hm!=MID)setTrack(hm,true);const i=P.findIndex(p=>p.sameTab),free=F.filter(p=>!p.presence.rid),busy=F.filter(p=>p.presence.rid),who=p=>clean(p.presence.nm)||'Player',host=F[0]?who(F[0]):'';
+  // the host is whoever has been in the room longest; only they can start
+  $('rdy').hidden=i!=0;$('rdy').disabled=free.length<2;
+  const info=' Level: '+['Easy','Normal','Hard'][clamp(num(F[0]?.presence.diff)|0,0,2)]+'. Track: '+MAP.name+'.',late=busy.length?' Still in the last race: '+busy.map(who).join(', ')+'.':'';
+  $('lst').textContent=i>4?'This room already has 5 players. You can wait for a free seat.':F.length<2?'Waiting for a friend to join.':i==0?(free.length<2?'Wait for your friends to come back from the race.':'You are the host. Press Start race when everyone is here.')+late+info:F[0].presence.rid?host+' is the host and is still racing. Please wait.':'Waiting for '+host+' (the host) to start the race.'+info}
+function hostStart(){if(!NET.r||NET.on||G.state!='lobby')return;const P=people(),F=P.slice(0,5).filter(p=>!p.presence.rid);if(!P[0]?.sameTab||F.length<2)return;initAudio();
+  share({diff:G.diff,go:{rid:Date.now().toString(36)+floor(Math.random()*1e6).toString(36),s:F.map(p=>p.peer),nm:F.map(p=>clean(p.presence.nm)),d:G.diff,m:MID}});netGo(NET.mine.go)}
 const lastEv=e=>Array.isArray(e)&&e.length&&Array.isArray(e[e.length-1])?num(e[e.length-1][0],1e9):0;
-function netGo(g){if(!g||typeof g.rid!='string'||!Array.isArray(g.s)||g.s.length>5||NET.seen.has(g.rid)||!NET.mine.rdy||G.state!='lobby')return;const me=NET.r.peers().find(p=>p.sameTab);const i=me?g.s.indexOf(me.peer):-1;if(i<0)return;
+function netGo(g){if(!g||typeof g.rid!='string'||!Array.isArray(g.s)||g.s.length>5||NET.seen.has(g.rid)||G.state!='lobby')return;const me=NET.r.peers().find(p=>p.sameTab);const i=me?g.s.indexOf(me.peer):-1;if(i<0)return;
   NET.seen.add(g.rid);Object.assign(NET,{on:true,menu:false,me:me.peer,seat:i,seats:[0,1,2,3,4,5].map(k=>typeof g.s[k]=='string'?g.s[k]:null),rid:g.rid,rx:{},hks:{},goAt:performance.now()+3600,sent:0,t:performance.now()});NET.names=NET.seats.map((x,k)=>x?clean(g.nm?.[k])||'Player':'');
   NET.evs={};for(const p of NET.r.peers()){NET.hks[p.peer]=num(p.presence.hk);NET.evs[p.peer]=lastEv(p.presence.ev)}G.diff=clamp(num(g.d)|0,0,2);if(typeof g.m=='string'&&Object.hasOwn(TRACKS,g.m)&&g.m!=MID)setTrack(g.m,true);G.np=1;share({rid:g.rid,rdy:false,c:null});document.activeElement.blur();initAudio();newRace();G.state='count';G.count=3.6;G.said=4;G.showRes=false;$('msg').className='';screens();hud(true)}
 const here=x=>x==NET.me||NET.rx[x]!==undefined&&performance.now()-NET.rx[x]<3500||NET.rx[x]===undefined&&performance.now()-NET.t<6000; // still sending?
 function owner(d){const p=NET.seats[d];if(p&&here(p))return p;return NET.seats.find(x=>x&&here(x))||NET.me}
 function netOwn(){for(const c of G.cars){const mine=owner(c.d)==NET.me;if(c.k==0)continue;c.remote=!mine;c.ai=true;if(c.hum&&!c.gone&&!here(NET.seats[c.d])){c.gone=true;if(G.state=='race'&&!c.fin)tip(NET.names[c.d]+' left. The computer is driving now',3)}else if(c.gone&&here(NET.seats[c.d]))c.gone=false}}
-function netHear(ch){if(!NET.r)return;if(G.state=='lobby'){lobby();for(const p of ch.peers)if(!p.sameTab&&p.presence.v===1)netGo(p.presence.go)}if(!NET.on)return;const t=performance.now();
+function netHear(ch){if(!NET.r)return;if(G.state=='lobby'){lobby();const h=people()[0];if(h&&!h.sameTab)netGo(h.presence.go)}if(!NET.on)return;const t=performance.now();
   for(const p of ch.left)if(NET.seats.includes(p.peer))NET.rx[p.peer]=-1e9;
   for(const p of[...ch.joined,...ch.updated]){if(p.sameTab||!NET.seats.includes(p.peer))continue;const a=p.presence;if(a.rid!==NET.rid){if(NET.rx[p.peer]!==undefined)NET.rx[p.peer]=-1e9;continue}if(!Array.isArray(a.c))continue;NET.rx[p.peer]=t;
     if(Array.isArray(a.ev))for(const e of a.ev.slice(-8)){if(!Array.isArray(e)||!(num(e[0],1e9)>(NET.evs[p.peer]||0)))continue;NET.evs[p.peer]=num(e[0],1e9);const c=G.cars.find(c=>c.d===e[2]);
@@ -771,7 +786,7 @@ const TAG=[];function tags(){const b=$('tags');G.cars.forEach((c,i)=>{let e=TAG[
     const m=cams[0].vp,x=c.x,y=c.y+3.2,z=c.z,w=m[3]*x+m[7]*y+m[11]*z+m[15];if(w<3||w>90){e.hidden=true;return}const n=NET.names[c.d];if(e._n!=n)e.textContent=e._n=n;e.hidden=false;e.style.transform='translate('+((m[0]*x+m[4]*y+m[8]*z+m[12])/w*.5+.5)*innerWidth+'px,'+(.5-(m[1]*x+m[5]*y+m[9]*z+m[13])/w*.5)*innerHeight+'px) translate(-50%,-100%)'})}
 const WORDS=['MANGO','CHAI','KITE','LOTUS','TIGER','PEPPER','PARROT','MONKEY','JALEBI','DOSA','LADDU','PEACOCK'];
 $('online').onclick=()=>{setMode(1);G.state='lobby';$('lerr').textContent='';let n='';try{n=localStorage.ttt_nick||''}catch(e){}if(!$('nick').value)$('nick').value=n;screens()};
-$('mk').onclick=()=>netJoin(WORDS[floor(Math.random()*WORDS.length)]+(1000+floor(Math.random()*9000)),true);$('jn').onclick=()=>netJoin($('code').value);$('code').onkeydown=e=>{if(e.key=='Enter')netJoin($('code').value)};$('lb').onclick=toTitle;$('lv').onclick=toTitle;$('rdy').onclick=()=>{initAudio();share({rdy:!NET.mine.rdy,diff:G.diff});lobby()};
+$('mk').onclick=()=>netJoin(WORDS[floor(Math.random()*WORDS.length)]+(1000+floor(Math.random()*9000)),true);$('jn').onclick=()=>netJoin($('code').value);$('code').onkeydown=e=>{if(e.key=='Enter')netJoin($('code').value)};$('lb').onclick=toTitle;$('lv').onclick=toTitle;$('rdy').onclick=hostStart;
 if(window.claude&&window.claude.use)window.claude.use('room').then(r=>{if(r){NET.api=r;$('online').hidden=false}}).catch(()=>{});
 else if(window.RTCPeerConnection&&window.WebSocket){NET.api=RTC;$('online').hidden=false;$('lnote').hidden=false;
   if(/^https?:$/.test(location.protocol)){$('inv').hidden=false;$('inv').onclick=()=>{const u=location.href.split('#')[0]+'#room='+NET.code;navigator.clipboard.writeText(u).then(()=>{$('inv').textContent='Link copied'},()=>{$('inv').textContent='Could not copy'});setTimeout(()=>$('inv').textContent='Copy invite link',2500)};
@@ -780,7 +795,7 @@ else if(window.RTCPeerConnection&&window.WebSocket){NET.api=RTC;$('online').hidd
 /* ---------- main loop ---------- */
 const cams=[0,1].map(()=>({e:[0,5,-10],t:[0,0,0],c:[0,0,0],fov:1.1,h:0,ready:false}));
 function tick(dt){G.time+=dt;const st=G.state,run=st=='race'||st=='done';
-  if(NET.on)netOwn();if(st=='count'){if(NET.on)G.count=(NET.goAt-performance.now())/1000;else G.count-=dt;const n=Math.ceil(G.count);if(n<G.said&&n>0&&n<4){G.said=n;msg(''+n,.8,true);sfx('beep')}if(G.count<=0){G.state='race';msg('GO!',.9,true);if(G.diff)for(const c of G.cars)if(c.ai&&!c.remote&&!c.hum)c.boost=.9+G.diff*.55+DRV[c.d].sk*.5;sfx('go');if(!G.tipped){G.tipped=1;if(G.np==2){G.tipped=0;tip('W: drive. E: chai. F: use prize. Q: honk',5,0);tip('Up arrow: drive. K: chai. J: use prize. L: honk',5,1)}else tip(touchMode?'Tap CHAI for a boost. Drive through gift boxes for prizes':'Hold the up arrow to drive. Space: chai boost. F: use a prize. H: honk',5)}}}
+  if(NET.on)netOwn();if(st=='count'){if(NET.on)G.count=(NET.goAt-performance.now())/1000;else G.count-=dt;const n=Math.ceil(G.count);if(n<G.said&&n>0&&n<4){G.said=n;msg(''+n,.8,true);sfx('beep')}if(G.count<=0){G.state='race';logBegin();msg('GO!',.9,true);if(G.diff)for(const c of G.cars)if(c.ai&&!c.remote&&!c.hum)c.boost=.9+G.diff*.55+DRV[c.d].sk*.5;sfx('go');if(!G.tipped){G.tipped=1;if(G.np==2){G.tipped=0;tip('W: drive. E: chai. F: use prize. Q: honk',5,0);tip('Up arrow: drive. K: chai. J: use prize. L: honk',5,1)}else tip(touchMode?'Tap CHAI for a boost. Drive through gift boxes for prizes':'Hold the up arrow to drive. Space: chai boost. F: use a prize. H: honk',5)}}}
   if(run){if(NET.on)G.race=(performance.now()-NET.goAt)/1000;else G.race+=dt;const n=Math.ceil(dt/.0112),h=dt/n;for(let i=0;i<n;i++){for(const c of G.cars){if(c.remote){follow(c,h);continue}const w=c.k&&G.race<c.react?{steer:0,go:0,brake:0}:c.ai||G.auto?control(c,h):human(c);step(c,w,h)}collide()}
     for(const c of G.cars)if(!c.fin&&!c.remote&&c.prog>=RACE)c.fin=G.race;
     G.order=[...G.cars].sort((a,b)=>a.fin&&b.fin?a.fin-b.fin:a.fin?-1:b.fin?1:b.prog-a.prog);
@@ -788,7 +803,7 @@ function tick(dt){G.time+=dt;const st=G.state,run=st=='race'||st=='done';
         const l=floor(c.prog/LEN)+1;if(OPEN){const n=PLACE(c);if(n&&n!=c.lapSeen){c.lapSeen=n;msg(n,1.6,false,c.k)}}else if(l>c.lapSeen&&l<=LAPS){c.lapSeen=l;msg(l==LAPS?'Last lap!':'Lap '+l,1.4,false,c.k)}
         const back=cos(c.h-c.p.h)<-.3&&G.race>2;c.back=back?c.back+dt:0;if(c.back>1.1){c.back=.2;tip(touchMode?'Wrong way! Turn around':'Wrong way! Turn around, or press '+(c.k?'O':'R'),1.4,c.k)}}
       const left=G.cars.slice(0,G.np).filter(c=>!c.fin);if(!left.length)finish();else if(G.np==2&&left.length==1){if(!G.endT)tip('The other player has finished. 40 seconds left!',4,left[0].k);G.endT+=dt;if(G.endT>40)finish()}}
-    else{if(G.doneT>0){G.doneT-=dt;if(G.doneT<=0){G.showRes=true;screens();results();$('again').focus({preventScroll:true})}}else if((G.rt=(G.rt||0)+dt)>.4){G.rt=0;results()}}
+    else{if(G.doneT>0){G.doneT-=dt;if(G.doneT<=0){G.showRes=true;screens();results();logEnd();$('again').focus({preventScroll:true})}}else if((G.rt=(G.rt||0)+dt)>.4){G.rt=0;results()}}
     for(const u of G.cups)u.off=max(0,u.off-dt);prizes(dt);
     for(const w of G.cows){w.go=max(0,w.go-dt);w.hit=max(0,w.hit-dt);const t=w.go>0?(w.home>0?1:-1)*(W+1.7):w.home,d=clamp(t-w.lat,-3.4*dt,3.4*dt);w.lat+=w.go>0?d*1.6:d*.35;w.mv=abs(d)>1e-4}}
   for(let i=parts.length-1;i>=0;i--){const p=parts[i];p.l-=dt;if(p.l<=0){parts.splice(i,1);continue}p.x+=p.vx*dt;p.y+=p.vy*dt;p.z+=p.vz*dt;p.vy-=p.g*dt}
@@ -812,7 +827,7 @@ function draw(){resize();const n=G.state=='title'||G.state=='lobby'?1:G.np,w=flo
 function frame(t){requestAnimationFrame(frame);const raw=(t-last)/1000;last=t;const dt=clamp(raw,.001,NET.on?.25:.05);if(G.state!='pause'){tick(dt);for(let v=0;v<G.np;v++)camera(dt,v);music();for(let v=0;v<2;v++)engine(v,G.cars[v],G.state!='title'&&G.state!='lobby'&&v<G.np)}draw();if(G.state!='title'&&G.state!='lobby'){hud();tags();if(NET.on)netSend()};
   // if the computer is struggling, quietly draw fewer pixels
   if(G.state=='race'&&raw<.2){fr++;acc+=raw;if(fr==60){const a=acc/60;G.ms=a*1000;fr=acc=0;if(a>.0215){if(++slow>=2){slow=0;if(scale>.62)scale*=.84;else if(SMS>1024)shadowSize(1024)}}else slow=0}}}
-newRace();screens();requestAnimationFrame(frame);
+$('lognote').hidden=!logOn();newRace();screens();requestAnimationFrame(frame);
 </script>
 </body>
 </html>

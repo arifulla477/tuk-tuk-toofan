@@ -28,7 +28,7 @@ Drive through a gift box to get one of these. You can hold one at a time.
 
 ## Online play
 
-One person makes a room and shares the code. The race starts when everyone is ready.
+One person makes a room and shares the code. That person is the host, and only the host can start the race.
 Players connect to each other directly. The free PeerJS service introduces them, and
 Cloudflare's STUN server helps them find each other. Those services and the other
 players in the room can see your internet address. Some strict networks block this.
