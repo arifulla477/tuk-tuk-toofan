@@ -12,10 +12,19 @@ A 3D auto-rickshaw racing game that runs in the browser. Nothing to install.
 |---|---|---|---|
 | Drive | Arrow keys or W A S D | W A S D | Arrow keys |
 | Chai boost | Space | E | K |
+| Use a prize | F | F | J |
 | Honk | H | Q | L |
 | Back on the road | R | R | O |
 
 P pauses. M turns sound on or off.
+
+## Prizes
+
+Drive through a gift box to get one of these. You can hold one at a time.
+
+- Coconut missile: chases the rickshaw ahead of you
+- Banana peel: drops behind you, and whoever touches it spins
+- Shield: lasts 7 seconds and blocks one hit
 
 ## Online play
 
